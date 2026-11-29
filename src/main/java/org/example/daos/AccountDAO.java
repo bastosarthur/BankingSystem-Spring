@@ -63,6 +63,7 @@ public class AccountDAO {
         return session.createQuery("""
                 FROM Account
                 WHERE balance >= :balance
+                ORDER BY balance
                 """, Account.class)
                 .setParameter("balance", balance)
                 .getResultList();

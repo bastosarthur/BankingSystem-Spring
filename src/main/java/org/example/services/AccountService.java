@@ -7,6 +7,7 @@ import org.example.dto.AccResponseRequest;
 import org.example.dto.FindTransactionResponse;
 import org.example.entities.Account;
 import org.example.entities.BankTransaction;
+import org.example.exceptions.*;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 import java.math.BigDecimal;
@@ -37,20 +38,20 @@ public class AccountService {
         System.out.println("AccountService initialized successfully");
     }
 
-    public int createAccount(Account account, String password) {
+    public int createAccount(String cpf, String password) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            boolean cpfExists = accDAO.findAccountByCpf(session, account.getCpf());
+            boolean cpfExists = accDAO.findAccountByCpf(session, cpf);
             if (cpfExists) {
-                return -1; // CPF ALREADY REGISTERED.
+                throw new CpfAlreadyRegisteredException("CPF already registered.");
             }
             Transaction transaction = session.beginTransaction();
+            Account account = new Account(cpf);
             try {
                 int accountNumber = accDAO.persistAccount(session, account);
                 String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt());
                 int password_success = accDAO.persistPassword(session, accountNumber, hashedPassword);
                 if (password_success != 1) {
-                    transaction.rollback();
-                    return -2; // ACCOUNT_PASSWORD NOT INSERTED WITH NEW VALUE.
+                    throw new PasswordPersistenceFailedException("Failed to persist password. Transaction rolled back");
                 }
                 transaction.commit();
                 return accountNumber;
@@ -67,7 +68,7 @@ public class AccountService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Account account = accDAO.findAccount(session, accountNumber);
             if (account == null) {
-                return null;
+                throw new AccountNotFoundException("Account not found.");
             }
             String hashedPassword = accDAO.getPasswordHash(session, account.getAccountNumber());
             if (BCrypt.checkpw(tryPassword, hashedPassword)) {
@@ -78,6 +79,8 @@ public class AccountService {
                 return accResponse;
             }
             return null;
+        } catch (RuntimeException exception) {
+            throw exception;
         }
     }
 
@@ -87,17 +90,12 @@ public class AccountService {
             try {
                 Account managedAccount = accDAO.findAccount(session, accountNumber);
                 if (managedAccount == null) {
-                    transaction.rollback();
-                    return -1; // ACCOUNT NOT FOUND ON THE DATABASE
+                    throw new AccountNotFoundException("Account not found.");
                 }
                 managedAccount.setBalance(managedAccount.getBalance().add(amount));
                 BankTransaction BankTransaction = new BankTransaction("deposit", null,
                         managedAccount, amount, true);
                 int transactionId = transactionDAO.persistTransaction(session, BankTransaction);
-                if (transactionId == 0) {
-                    transaction.rollback();
-                    return -2; // FAILED TO PERSIST TRANSACTION
-                }
 
                 transaction.commit();
                 return transactionId;
@@ -118,21 +116,16 @@ public class AccountService {
             try {
                 Account managedAccount = accDAO.findAccount(session, accountNumber);
                 if (managedAccount == null) {
-                    transaction.rollback();
-                    return -1; // ACCOUNT NOT FOUND ON THE DATABASE
+                    throw new AccountNotFoundException("Account not found.");
                 }
                 if (managedAccount.getBalance().compareTo(amount) < 0) {
-                    transaction.rollback();
-                    return -2; // NOT ENOUGH BALANCE.
+                    throw new InsufficientBalanceException("Insufficient balance");
                 }
                 managedAccount.setBalance(managedAccount.getBalance().subtract(amount));
                 BankTransaction BankTransaction = new BankTransaction("withdraw", managedAccount,
                                 null, amount, true);
                 int transactionId = transactionDAO.persistTransaction(session, BankTransaction);
-                if (transactionId == 0) {
-                    transaction.rollback();
-                    return -3; // ERROR PERSISTING THE TRANSACTION;
-                }
+
                 transaction.commit();
                 return transactionId;
             } catch (RuntimeException exception) {
@@ -145,16 +138,11 @@ public class AccountService {
     }
 
     public FindTransactionResponse getTransaction(int accountNumber, int transactionId) {
-        /*
-        if (!account.isLogged()) {
-            return null;
-        }
-        */
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             BankTransaction transaction = transactionDAO.findTransaction(session, accountNumber, transactionId);
 
             if (transaction == null) {
-                return null;
+                throw new TransactionNotFoundException("Transaction not found.");
             }
 
             String status;
@@ -171,22 +159,16 @@ public class AccountService {
             return new FindTransactionResponse(
                     transaction.getAmount(), transaction.getId(), recipient,
                     sender, status, transaction.getTransactionDate(), transaction.getType());
+        } catch (RuntimeException exception) {
+            throw exception;
         }
     }
 
     public List<FindTransactionResponse> getAccountTransactions(int accountNumber) {
-        /*
-        if (!account.isLogged()) {
-            return null;
-        }
-        */
+
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<BankTransaction> transactionList = transactionDAO.findAccountTransactions(
                     session, accountNumber);
-
-            if (transactionList.isEmpty()) {
-                return null;
-            }
 
             List<FindTransactionResponse> requestResponseList = new ArrayList<>();
             String status;
@@ -213,47 +195,39 @@ public class AccountService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Account managedAccount = accDAO.findAccount(session, accountNumber);
             if (managedAccount == null) {
-                return null;
+                throw new AccountNotFoundException("Account not found.");
             }
             return managedAccount.getBalance();
+        } catch (RuntimeException exception) {
+            throw exception;
         }
     }
 
     public int transfer(int senderAccount, int recipientAccount, BigDecimal amount) {
-        /*
-        if (!account.isLogged()) {
-            return -1; // ACCOUNT NOT LOGGED IN
-        }
-        */
-        if (senderAccount == recipientAccount) {
-            return -1; // TRANSFER TO SAME ACCOUNT
-        }
+
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Transaction transaction = session.beginTransaction();
             try {
+                if (senderAccount == recipientAccount) {
+                    throw new SameAccountTransferException("Transfer to the same account.");
+                }
                 Account managedSender = accDAO.findAccount(session, senderAccount);
                 if (managedSender == null) {
-                    transaction.rollback();
-                    return -2; // SENDER ACCOUNT NOT FOUND ON THE DATABASE
+                    throw new AccountNotFoundException("Sender account not found.");
                 }
                 if (managedSender.getBalance().compareTo(amount) < 0) {
-                    transaction.rollback();
-                    return -3; // NOT ENOUGH BALANCE
+                    throw new InsufficientBalanceException("Insufficient balance.");
                 }
                 managedSender.setBalance(managedSender.getBalance().subtract(amount));
                 int successReceiver = transactionDAO.updateRecipient(session, recipientAccount, amount);
                 if (successReceiver != 1) {
-                    transaction.rollback();
-                    return -4; // RECIPIENT ACCOUNT NOT FOUND ON THE DATABASE
+                    throw new AccountNotFoundException("Recipient account not found.");
                 }
                 Account receiver = session.getReference(Account.class, recipientAccount);
                 BankTransaction newTransaction = new BankTransaction("transfer", managedSender, receiver,
                         amount, true);
                 int transactionId = transactionDAO.persistTransaction(session, newTransaction);
-                if (transactionId == 0) {
-                    transaction.rollback();
-                    return 0; // FAILED TO PERSIST TRANSACTION
-                }
+
                 transaction.commit();
                 return transactionId;
             } catch (RuntimeException exception) {
@@ -266,18 +240,10 @@ public class AccountService {
     }
 
     public List<FindTransactionResponse> searchTransactionsByDate(int accountNumber, LocalDate date) {
-        /*
-        if (!account.isLogged()) {
-            return null;
-        }
-        */
+
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<BankTransaction> transactionByDateList =
                     transactionDAO.findAccountTransactionsByDate(session, accountNumber, date);
-
-            if (transactionByDateList.isEmpty()) {
-                return null;
-            }
 
             List<FindTransactionResponse> requestResponseList = new ArrayList<>();
             String status;
@@ -301,11 +267,7 @@ public class AccountService {
     }
 
     public List<FindTransactionResponse> depositList(int accountNumber) {
-        /*
-        if (!account.isLogged()) {
-            return null;
-        }
-        */
+
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<BankTransaction> depositList = transactionDAO.depositTransactions(session, accountNumber);
 
@@ -331,11 +293,7 @@ public class AccountService {
     }
 
     public List<FindTransactionResponse> withdrawList(int accountNumber) {
-        /*
-        if (!account.isLogged()) {
-            return null;
-        }
-        */
+
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<BankTransaction> withdrawList = transactionDAO.withdrawTransactions(session, accountNumber);
 
@@ -364,9 +322,6 @@ public class AccountService {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<Account> accountByBalanceList = accDAO.accountsByBalance(session, balance);
 
-            if (accountByBalanceList.isEmpty()) {
-                return null;
-            }
             List<AccResponseRequest> accResponseList = new ArrayList<>();
             for (Account account : accountByBalanceList) {
                 accResponseList.add(new AccResponseRequest(

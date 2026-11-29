@@ -4,22 +4,22 @@ import org.example.entities.Account;
 
 public class CreateAccountRequest {
 
-    private Account account;
+    private String cpf;
 
     private String password;
 
     public CreateAccountRequest() {}
 
-    public Account getAccount() {
-        return account;
+    public String getCpf() {
+        return cpf;
     }
 
     public String getPassword() {
         return password;
     }
 
-    public void setAccount(Account newAccount) {
-        this.account = newAccount;
+    public void setCpf(String newCpf) {
+        this.cpf = newCpf;
     }
 
     public void setPassword(String newPassword) {

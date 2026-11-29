@@ -26,12 +26,6 @@ public class TransactionController {
     public ResponseEntity<?> deposit(@RequestBody DepositRequest request) {
 
         int transactionId = accService.deposit(request.getAccountNumber(), request.getAmount());
-        if (transactionId == -1) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Account not found."); // Status 404
-        }
-        else if (transactionId == -2) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal error. Transaction rolled back");
-        }
 
         return ResponseEntity.status(HttpStatus.OK).body(transactionId);
     }
@@ -40,14 +34,6 @@ public class TransactionController {
     public ResponseEntity<?> withdraw(@RequestBody WithdrawRequest request) {
 
         int transactionId = accService.withdraw(request.getAccountNumber(), request.getAmount());
-
-        if (transactionId == -1) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Account not found."); // Status 404
-        } else if (transactionId == -2) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Not enough balance."); // Status 409
-        } else if (transactionId == -3) { // Status 500
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal error. Transaction rolled back");
-        }
 
         return ResponseEntity.status(HttpStatus.OK).body(transactionId);
     }
@@ -58,12 +44,7 @@ public class TransactionController {
         FindTransactionResponse requestResponse =
                 accService.getTransaction(accountNumber, transactionId);
 
-        if (requestResponse == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Transaction not found."); // STATUS 404
-        }
-
         return ResponseEntity.status(HttpStatus.OK).body(requestResponse);
-
     }
 
     @GetMapping("/{accountNumber}")
@@ -71,9 +52,6 @@ public class TransactionController {
 
         List<FindTransactionResponse> requestResponseList = accService.getAccountTransactions(accountNumber);
 
-        if (requestResponseList == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No transactions found."); // Status 404
-        }
         return ResponseEntity.status(HttpStatus.OK).body(requestResponseList);
     }
 
@@ -85,26 +63,7 @@ public class TransactionController {
                 request.getRecipientAccount(),
                 request.getAmount());
 
-        switch (transferId) {
-            case -1 -> { // Status 409
-                return ResponseEntity.status(HttpStatus.CONFLICT).body("Error. Transfer to same account.");
-            }
-            case -2 -> { // Status 404
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Sender Account not found.");
-            }
-            case -3 -> { // Status 409
-                return ResponseEntity.status(HttpStatus.CONFLICT).body("Insufficient balance");
-            }
-            case -4 -> { // Status 404
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Recipient Account not found.");
-            }
-            case 0 -> { // Status 500
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error .Transaction rolled back");
-            }
-            default -> {
-                return ResponseEntity.status(HttpStatus.OK).body(transferId);
-            }
-        }
+        return ResponseEntity.status(HttpStatus.OK).body(transferId);
     }
 
     @GetMapping("/{accountNumber}/{date}")
@@ -114,9 +73,6 @@ public class TransactionController {
         List<FindTransactionResponse> transactionsByDateList =
                 accService.searchTransactionsByDate(accountNumber, date);
 
-        if (transactionsByDateList == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No transactions found.");
-        }
         return ResponseEntity.status(HttpStatus.OK).body(transactionsByDateList);
     }
 
@@ -124,9 +80,6 @@ public class TransactionController {
     public ResponseEntity<?> depositList(@PathVariable int accountNumber) {
 
         List<FindTransactionResponse> depositList = accService.depositList(accountNumber);
-        if (depositList.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No deposits found."); // Status 404
-        }
 
         return ResponseEntity.status(HttpStatus.OK).body(depositList); // Status 200
     }
@@ -136,9 +89,6 @@ public class TransactionController {
 
         List<FindTransactionResponse> withdrawList = accService.withdrawList(accountNumber);
 
-        if (withdrawList.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No withdraws found."); // Status 404
-        }
         return ResponseEntity.status(HttpStatus.OK).body(withdrawList); // Status 200
     }
 
