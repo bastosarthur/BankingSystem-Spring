@@ -221,7 +221,7 @@ public class AccountService {
                 managedSender.setBalance(managedSender.getBalance().subtract(amount));
                 int successReceiver = transactionDAO.updateRecipient(session, recipientAccount, amount);
                 if (successReceiver != 1) {
-                    throw new AccountNotFoundException("Recipient account not found.");
+                    throw new RecipientNotFoundException("Recipient account not found.");
                 }
                 Account receiver = session.getReference(Account.class, recipientAccount);
                 BankTransaction newTransaction = new BankTransaction("transfer", managedSender, receiver,
