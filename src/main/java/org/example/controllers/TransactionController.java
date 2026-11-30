@@ -1,10 +1,7 @@
 package org.example.controllers;
 
+import org.example.dto.*;
 import org.example.services.AccountService;
-import org.example.dto.DepositRequest;
-import org.example.dto.FindTransactionResponse;
-import org.example.dto.TransferRequest;
-import org.example.dto.WithdrawRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
@@ -38,19 +35,19 @@ public class TransactionController {
         return ResponseEntity.status(HttpStatus.OK).body(transactionId);
     }
 
-    @GetMapping
-    public ResponseEntity<?> findTransaction(@RequestParam int accountNumber, @RequestParam int transactionId) {
+    @GetMapping("/find")
+    public ResponseEntity<?> findTransaction(@RequestBody FindTransactionRequest request) {
 
         FindTransactionResponse requestResponse =
-                accService.getTransaction(accountNumber, transactionId);
+                accService.getTransaction(request.getAccountNumber(), request.getTransactionId());
 
         return ResponseEntity.status(HttpStatus.OK).body(requestResponse);
     }
 
-    @GetMapping("/{accountNumber}")
-    public ResponseEntity<?> accountTransactionHistory(@PathVariable int accountNumber) {
+    @GetMapping("/find/history")
+    public ResponseEntity<?> accountTransactionHistory(@RequestBody AccRequest request) {
 
-        List<FindTransactionResponse> requestResponseList = accService.getAccountTransactions(accountNumber);
+        List<FindTransactionResponse> requestResponseList = accService.getAccountTransactions(request.getAccountNumber());
 
         return ResponseEntity.status(HttpStatus.OK).body(requestResponseList);
     }
@@ -66,28 +63,28 @@ public class TransactionController {
         return ResponseEntity.status(HttpStatus.OK).body(transferId);
     }
 
-    @GetMapping("/{accountNumber}/{date}")
+    @GetMapping("/find/date")
     public ResponseEntity<?> transactionsByDateList(
-            @PathVariable int accountNumber, @PathVariable LocalDate date) {
+            @RequestBody FindTransactionRequest request) {
 
         List<FindTransactionResponse> transactionsByDateList =
-                accService.searchTransactionsByDate(accountNumber, date);
+                accService.searchTransactionsByDate(request.getAccountNumber(), request.getDate());
 
         return ResponseEntity.status(HttpStatus.OK).body(transactionsByDateList);
     }
 
-    @GetMapping("/deposits/{accountNumber}")
-    public ResponseEntity<?> depositList(@PathVariable int accountNumber) {
+    @GetMapping("/find/deposit")
+    public ResponseEntity<?> depositList(@RequestBody FindTransactionRequest request) {
 
-        List<FindTransactionResponse> depositList = accService.depositList(accountNumber);
+        List<FindTransactionResponse> depositList = accService.depositList(request.getAccountNumber());
 
         return ResponseEntity.status(HttpStatus.OK).body(depositList); // Status 200
     }
 
-    @GetMapping("/withdraws/{accountNumber}")
-    public ResponseEntity<?> withdrawList(@PathVariable int accountNumber) {
+    @GetMapping("/find/withdraws")
+    public ResponseEntity<?> withdrawList(@RequestBody FindTransactionRequest request) {
 
-        List<FindTransactionResponse> withdrawList = accService.withdrawList(accountNumber);
+        List<FindTransactionResponse> withdrawList = accService.withdrawList(request.getAccountNumber());
 
         return ResponseEntity.status(HttpStatus.OK).body(withdrawList); // Status 200
     }

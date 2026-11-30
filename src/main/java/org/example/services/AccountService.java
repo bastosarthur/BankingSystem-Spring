@@ -3,7 +3,7 @@ package org.example.services;
 import org.example.HibernateUtil;
 import org.example.daos.AccountDAO;
 import org.example.daos.TransactionDAO;
-import org.example.dto.AccResponseRequest;
+import org.example.dto.AccResponse;
 import org.example.dto.FindTransactionResponse;
 import org.example.entities.Account;
 import org.example.entities.BankTransaction;
@@ -64,7 +64,7 @@ public class AccountService {
         }
     }
 
-    public AccResponseRequest accountLogin(int accountNumber, String tryPassword) {
+    public AccResponse accountLogin(int accountNumber, String tryPassword) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Account account = accDAO.findAccount(session, accountNumber);
             if (account == null) {
@@ -72,7 +72,7 @@ public class AccountService {
             }
             String hashedPassword = accDAO.getPasswordHash(session, account.getAccountNumber());
             if (BCrypt.checkpw(tryPassword, hashedPassword)) {
-                AccResponseRequest accResponse = new AccResponseRequest();
+                AccResponse accResponse = new AccResponse();
                 accResponse.setAccountNumber(account.getAccountNumber());
                 accResponse.setCpf(account.getCpf());
                 accResponse.setBalance(account.getBalance());
@@ -318,13 +318,13 @@ public class AccountService {
         }
     }
 
-    public List<AccResponseRequest> accountsByBalance(BigDecimal balance) {
+    public List<AccResponse> accountsByBalance(BigDecimal balance) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             List<Account> accountByBalanceList = accDAO.accountsByBalance(session, balance);
 
-            List<AccResponseRequest> accResponseList = new ArrayList<>();
+            List<AccResponse> accResponseList = new ArrayList<>();
             for (Account account : accountByBalanceList) {
-                accResponseList.add(new AccResponseRequest(
+                accResponseList.add(new AccResponse(
                         account.getAccountNumber(), account.getCpf(), account.getBalance()));
 
             }

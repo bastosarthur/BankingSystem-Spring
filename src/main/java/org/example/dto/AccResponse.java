@@ -2,15 +2,15 @@ package org.example.dto;
 
 import java.math.BigDecimal;
 
-public class AccResponseRequest {
+public class AccResponse {
 
     private int accountNumber;
     private String cpf;
     private BigDecimal balance;
 
-    public AccResponseRequest() {}
+    public AccResponse() {}
 
-    public AccResponseRequest(int accountNumber, String cpf, BigDecimal balance) {
+    public AccResponse(int accountNumber, String cpf, BigDecimal balance) {
         this.accountNumber = accountNumber;
         this.cpf = cpf;
         this.balance = balance;

@@ -1,7 +1,8 @@
 package org.example.controllers;
 
+import org.example.dto.AccRequest;
 import org.example.services.AccountService;
-import org.example.dto.AccResponseRequest;
+import org.example.dto.AccResponse;
 import org.example.dto.CreateAccountRequest;
 import org.example.dto.LoginRequest;
 import org.springframework.http.HttpStatus;
@@ -32,15 +33,15 @@ public class AccountController {
     @PostMapping("/login")
     public ResponseEntity<?> accountLogin(@RequestBody LoginRequest request) {
 
-        AccResponseRequest accResponse = accService.accountLogin(request.getAccountNumber(), request.getPassword());
+        AccResponse accResponse = accService.accountLogin(request.getAccountNumber(), request.getPassword());
 
         return ResponseEntity.status(HttpStatus.OK).body(accResponse);
     }
 
     @GetMapping("/balance")
-    public ResponseEntity<?> getBalance(@RequestParam int accountNumber) {
+    public ResponseEntity<?> getBalance(@RequestBody AccRequest request) {
 
-        BigDecimal balance = accService.getBalance(accountNumber);
+        BigDecimal balance = accService.getBalance(request.getAccountNumber());
 
         return ResponseEntity.status(HttpStatus.OK).body(balance);
     }
@@ -48,7 +49,7 @@ public class AccountController {
     @GetMapping
     public ResponseEntity<?> getAccountsByBalance(@RequestParam BigDecimal balance) {
 
-        List<AccResponseRequest> accList = accService.accountsByBalance(balance);
+        List<AccResponse> accList = accService.accountsByBalance(balance);
 
         return ResponseEntity.status(HttpStatus.OK).body(accList);
     }
